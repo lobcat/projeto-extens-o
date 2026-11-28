@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Notação Musical</title>
+
+  <!-- Aplica tema/contraste salvos antes de pintar a página (evita "piscar") -->
+  <script>
+    (function () {
+      var root = document.documentElement, tema = null, contraste = null;
+      try { tema = localStorage.getItem('tema'); contraste = localStorage.getItem('contraste'); } catch (e) {}
+      if (!tema) tema = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      if (!contraste) contraste = window.matchMedia('(prefers-contrast: more)').matches ? 'high' : 'normal';
+      root.setAttribute('data-theme', tema);
+      root.setAttribute('data-contrast', contraste);
+    })();
+  </script>
+
+  <!-- VexFlow 3.0.9 — API estável com Vex.Flow -->
+  <script src="https://cdn.jsdelivr.net/npm/vexflow@3.0.9/releases/vexflow-min.js"></script>
+
+  <!-- jsPDF para exportar partitura -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Lato:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --cream:       #f5f0e8;
+      --cream-dark:  #ede5d4;
+      --ink:         #2c2416;
+      --ink-light:   #6b5c40;
+      --muted:       #857453;
+      --accent:      #8b4513;
+      --accent-hover:#7a3c10;
+      --accent-soft: #c4895a;
+      --accent-tint: rgba(139,69,19,0.06);
+      --green:       #4a7a50;
+      --green-hover: #3a6040;
+      --green-tint:  rgba(74,122,80,0.08);
+      --danger:      #b03020;
+      --on-accent:   #ffffff;
+      --on-green:    #ffffff;
+      --paper:       #ffffff;
+      --staff-filter: none;
+      --glow1:       rgba(139,69,19,0.06);
+      --glow2:       rgba(196,137,90,0.08);
+      --focus-soft:  rgba(196,137,90,0.18);
+      --shadow:      rgba(44, 36, 22, 0.12);
+      --border:      rgba(44, 36, 22, 0.18);
+      color-scheme: light;
+    }
+
+    /* ── Modo escuro ── */
+    :root[data-theme="dark"] {
+      --cream:       #1c1812;
+      --cream-dark:  #2a241b;
+      --ink:         #f0e8d8;
+      --ink-light:   #c4b79f;
+      --muted:       #9a8e78;
+      --accent:      #e0a066;
+      --accent-hover:#eab27f;
+      --accent-soft: #c4895a;
+      --accent-tint: rgba(224,160,102,0.10);
+      --green:       #7fc08a;
+      --green-hover: #96d1a0;
+      --green-tint:  rgba(127,192,138,0.10);
+      --danger:      #ff8a78;
+      --on-accent:   #1c1812;
+      --on-green:    #10200f;
+      --paper:       #14110c;
+      --staff-filter: invert(1);
+      --glow1:       rgba(224,160,102,0.05);
+      --glow2:       rgba(224,160,102,0.03);
+      --focus-soft:  rgba(224,160,102,0.28);
+      --shadow:      rgba(0, 0, 0, 0.45);
+      --border:      rgba(240, 232, 216, 0.22);
+      color-scheme: dark;
+    }
+
+    /* ── Alto contraste (claro): preto sobre branco ── */
+    :root[data-theme="light"][data-contrast="high"] {
+      --cream:       #ffffff;
+      --cream-dark:  #ffffff;
+      --ink:         #000000;
+      --ink-light:   #000000;
+      --muted:       #404040;
+      --accent:      #0033a0;
+      --accent-hover:#001f66;
+      --accent-soft: #0033a0;
+      --accent-tint: rgba(0,51,160,0.10);
+      --green:       #005a00;
+      --green-hover: #003d00;
+      --green-tint:  rgba(0,90,0,0.10);
+      --danger:      #a00000;
+      --on-accent:   #ffffff;
+      --on-green:    #ffffff;
+      --paper:       #ffffff;
+      --glow1:       transparent;
+      --glow2:       transparent;
+      --focus-soft:  transparent;
+      --shadow:      transparent;
+      --border:      #000000;
+    }
+
+    /* ── Alto contraste (escuro): branco/amarelo sobre preto ── */
+    :root[data-theme="dark"][data-contrast="high"] {
+      --cream:       #000000;
+      --cream-dark:  #000000;
+      --ink:         #ffffff;
+      --ink-light:   #ffffff;
+      --muted:       #d6d6d6;
+      --accent:      #ffd400;
+      --accent-hover:#fff066;
+      --accent-soft: #ffd400;
+      --accent-tint: rgba(255,212,0,0.15);
+      --green:       #4dff4d;
+      --green-hover: #8dff8d;
+      --green-tint:  rgba(77,255,77,0.12);
+      --danger:      #ff6b6b;
+      --on-accent:   #000000;
+      --on-green:    #000000;
+      --paper:       #000000;
+      --glow1:       transparent;
+      --glow2:       transparent;
+      --focus-soft:  transparent;
+      --shadow:      transparent;
+      --border:      #ffffff;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--cream);
+      background-image:
+        radial-gradient(ellipse at 20% 80%, var(--glow1) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 10%, var(--glow2) 0%, transparent 40%);
+      font-family: 'Lato', sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      animation: fadeDown 0.5s ease both;
+    }
+    header h1 {
+      font-family: 'IM Fell English', serif;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      color: var(--ink);
+    }
+    header p {
+      font-size: 0.88rem;
+      color: var(--ink-light);
+      margin-top: 0.3rem;
+      font-style: italic;
+    }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 1.5rem;
+      max-width: 1150px;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--cream-dark);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem;
+      box-shadow: 0 4px 20px var(--shadow);
+      animation: fadeLeft 0.5s ease 0.1s both;
+    }
+
+    .panel-section {
+      margin-bottom: 1.4rem;
+      padding-bottom: 1.2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-section:last-child { border-bottom: none; margin-bottom: 0; }
+    .panel-section h2 {
+      font-family: 'IM Fell English', serif;
+      font-size: 1rem;
+      color: var(--accent);
+      margin-bottom: 0.9rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink-light);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.3rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--cream);
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      padding: 0.55rem 0.8rem;
+      font-family: 'Lato', sans-serif;
+      font-size: 0.95rem;
+      color: var(--ink);
+      outline: none;
+      margin-bottom: 0.8rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent-soft);
+      box-shadow: 0 0 0 3px var(--focus-soft);
+    }
+    input::placeholder { color: var(--muted); }
+
+    .duration-group {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.4rem;
+      margin-bottom: 0.8rem;
+    }
+    .dur-btn {
+      background: var(--cream);
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.2rem;
+      font-size: 0.78rem;
+      color: var(--ink-light);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .dur-btn:hover { border-color: var(--accent-soft); color: var(--accent); }
+    .dur-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      font-weight: 600;
+    }
+    .dur-btn .sym { font-size: 1.1rem; display: block; }
+
+    .btn {
+      width: 100%;
+      padding: 0.6rem;
+      border: none;
+      border-radius: 7px;
+      font-family: 'Lato', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      margin-bottom: 0.5rem;
+    }
+    .btn:last-child { margin-bottom: 0; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary   { background: var(--accent); color: var(--on-accent); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+    .btn-secondary:hover { background: var(--accent-tint); }
+    .btn-green     { background: var(--green); color: var(--on-green); }
+    .btn-green:hover { background: var(--green-hover); }
+
+    .note-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      min-height: 28px;
+    }
+    .note-tag {
+      background: var(--cream);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 0.18rem 0.65rem;
+      font-size: 0.8rem;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      animation: popIn 0.18s ease both;
+    }
+    .note-tag .dur-label {
+      font-size: 0.68rem;
+      color: var(--ink-light);
+      background: var(--cream-dark);
+      border-radius: 10px;
+      padding: 0 0.35rem;
+    }
+    .note-tag .remove { cursor: pointer; color: var(--accent-soft); font-size: 1rem; line-height: 1; }
+    .note-tag .remove:hover { color: var(--accent); }
+
+    .guide {
+      padding: 0.7rem;
+      background: var(--accent-tint);
+      border-left: 3px solid var(--accent-soft);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.76rem;
+      color: var(--ink-light);
+      line-height: 1.65;
+    }
+    .guide strong { color: var(--accent); }
+
+    #status, #status-aprender {
+      margin-top: 0.7rem;
+      font-size: 0.8rem;
+      min-height: 1rem;
+      color: var(--ink-light);
+      font-style: italic;
+      text-align: center;
+    }
+
+    #analysis-box {
+      margin-top: 0.6rem;
+      padding: 0.7rem;
+      background: var(--green-tint);
+      border-left: 3px solid var(--green);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.8rem;
+      color: var(--ink);
+      line-height: 1.7;
+      display: none;
+    }
+    #analysis-box strong { color: var(--green); }
+
+    .staff-wrapper {
+      background: var(--cream-dark);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem;
+      box-shadow: 0 4px 20px var(--shadow);
+      animation: fadeRight 0.5s ease 0.2s both;
+    }
+    .staff-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.2rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .staff-header h2 {
+      font-family: 'IM Fell English', serif;
+      font-size: 1.1rem;
+      color: var(--accent);
+    }
+
+    #sheet-music {
+      background: var(--paper);
+      border-radius: 8px;
+      padding: 1rem 0.5rem;
+      min-height: 180px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+    }
+    #sheet-music svg { display: block; filter: var(--staff-filter); }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 140px;
+      color: var(--muted);
+      gap: 0.5rem;
+    }
+    .empty-state p { font-style: italic; font-size: 0.86rem; }
+
+    .spinner {
+      width: 20px; height: 20px;
+      border: 3px solid var(--border);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes fadeDown  { from{opacity:0;transform:translateY(-12px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeLeft  { from{opacity:0;transform:translateX(-14px)} to{opacity:1;transform:translateX(0)} }
+    @keyframes fadeRight { from{opacity:0;transform:translateX(14px)}  to{opacity:1;transform:translateX(0)} }
+    @keyframes popIn     { from{opacity:0;transform:scale(0.8)} to{opacity:1;transform:scale(1)} }
+    @keyframes spin      { to{transform:rotate(360deg)} }
+
+    /* ── Aparência / acessibilidade ── */
+    body { transition: background-color 0.25s, color 0.25s; }
+    .hint { font-size: 0.78rem; color: var(--muted); font-style: italic; }
+    .empty-state svg { opacity: 0.7; }
+    .dur-btn { font-family: inherit; }
+    .btn-secondary.btn-danger { color: var(--danger); border-color: var(--danger); }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+      justify-content: flex-end;
+      max-width: 1150px; margin: 0 auto 1rem;
+    }
+    .tool-btn {
+      background: var(--cream-dark); color: var(--ink);
+      border: 1.5px solid var(--border); border-radius: 999px;
+      padding: 0.4rem 0.95rem;
+      font: 600 0.82rem 'Lato', sans-serif;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .tool-btn:hover { border-color: var(--accent); }
+    .tool-btn[aria-pressed="true"] {
+      background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+    }
+
+    .skip-link {
+      position: absolute; left: -9999px; top: 0; z-index: 10;
+      background: var(--accent); color: var(--on-accent);
+      padding: 0.6rem 1rem; border-radius: 0 0 8px 0; font-weight: 600;
+    }
+    .skip-link:focus { left: 0; }
+
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+    /* Alto contraste: bordas grossas, texto maior, foco bem visível */
+    :root[data-contrast="high"] { font-size: 112.5%; }
+    :root[data-contrast="high"] body { background-image: none; }
+    :root[data-contrast="high"] .panel,
+    :root[data-contrast="high"] .staff-wrapper,
+    :root[data-contrast="high"] #sheet-music,
+    :root[data-contrast="high"] input[type="text"],
+    :root[data-contrast="high"] .dur-btn,
+    :root[data-contrast="high"] .note-tag,
+    :root[data-contrast="high"] .tool-btn { border-width: 2px; border-style: solid; }
+    :root[data-contrast="high"] .btn { border: 2px solid var(--ink); }
+    :root[data-contrast="high"] .panel-section { border-bottom-width: 2px; }
+    :root[data-contrast="high"] .guide,
+    :root[data-contrast="high"] #analysis-box { border-left-width: 6px; }
+    :root[data-contrast="high"] .dur-btn.active {
+      outline: 3px solid var(--ink); outline-offset: 2px; text-decoration: underline;
+    }
+    :root[data-contrast="high"] :focus-visible,
+    :root[data-contrast="high"] input[type="text"]:focus {
+      outline: 4px solid var(--accent); outline-offset: 3px;
+    }
+
+    /* ── Modo aprendizado ── */
+    [hidden] { display: none !important; }
+    .mode-switch {
+      display: inline-flex; margin-top: 1rem;
+      border: 1.5px solid var(--border); border-radius: 999px; overflow: hidden;
+    }
+    .mode-btn {
+      background: transparent; color: var(--ink-light); border: none;
+      padding: 0.5rem 1.3rem; font: 600 0.9rem 'Lato', sans-serif; cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+    .mode-btn:hover { color: var(--accent); }
+    .mode-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+    .mode-btn[aria-pressed="true"]::before { content: "✓ "; }
+
+    .note-blocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+    .acc-blocks  { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+    .bloco {
+      background: var(--cream); border: 1.5px solid var(--border); border-radius: 8px;
+      padding: 0.45rem 0.2rem; color: var(--ink-light); cursor: pointer;
+      text-align: center; font-family: inherit; font-size: 0.75rem; transition: all 0.15s;
+    }
+    .bloco:hover { border-color: var(--accent-soft); color: var(--accent); }
+    .bloco .n { display: block; font-size: 1.3rem; font-weight: 700; line-height: 1.25; }
+    .bloco[aria-pressed="true"] {
+      background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600;
+    }
+
+    .learn-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    .learn-card {
+      background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.8rem 0.6rem; text-align: center;
+    }
+    .learn-svg svg { display: block; margin: 0 auto; filter: var(--staff-filter); }
+    .learn-label { font-family: 'IM Fell English', serif; font-size: 1.5rem; color: var(--ink); }
+    .learn-label small { font-family: 'Lato', sans-serif; font-size: 0.75rem; color: var(--ink-light); }
+    .learn-pos { margin-top: 0.2rem; font-size: 0.88rem; color: var(--ink-light); }
+    .badge {
+      display: inline-block; margin-top: 0.4rem; padding: 0.05rem 0.6rem;
+      background: var(--accent-tint); color: var(--accent); border: 1px solid var(--accent);
+      border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+    }
+    :root[data-contrast="high"] .bloco,
+    :root[data-contrast="high"] .learn-card,
+    :root[data-contrast="high"] .mode-switch { border-width: 2px; border-style: solid; }
+    :root[data-contrast="high"] .bloco[aria-pressed="true"] {
+      outline: 3px solid var(--ink); outline-offset: 2px; text-decoration: underline;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+
+    @media (max-width: 720px) {
+      .app-grid { grid-template-columns: 1fr; }
+      body { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<a class="skip-link" href="#nota-input">Ir para a entrada de notas</a>
+
+<header>
+  <div class="toolbar" role="group" aria-label="Aparência">
+    <button type="button" id="btn-tema" class="tool-btn" aria-pressed="false" onclick="alternarTema()">
+      <span aria-hidden="true">🌙</span> Modo escuro
+    </button>
+    <button type="button" id="btn-contraste" class="tool-btn" aria-pressed="false" onclick="alternarContraste()">
+      <span aria-hidden="true">◐</span> Alto contraste
+    </button>
+  </div>
+  <h1>🎼 Notação Musical</h1>
+  <p id="subtitulo">Digite notas, escolha a duração e veja a partitura em tempo real</p>
+  <div class="mode-switch" role="group" aria-label="Modo de uso">
+    <button type="button" id="modo-aprender" class="mode-btn" aria-pressed="false" onclick="definirModo('aprender')">🎓 Aprender</button>
+    <button type="button" id="modo-compor" class="mode-btn" aria-pressed="true" onclick="definirModo('compor')">✏️ Compor</button>
+  </div>
+</header>
+
+<div class="app-grid">
+
+  <aside class="panel" id="painel-compor">
+
+    <!-- ENTRADA -->
+    <div class="panel-section">
+      <h2>Entrada de Notas</h2>
+      <label for="nota-input">Nota (ex: C4, D#5, Bb3)</label>
+      <input type="text" id="nota-input" placeholder="C4" maxlength="5" autocomplete="off"/>
+      <label>Duração</label>
+      <div class="duration-group">
+        <button type="button" class="dur-btn active" data-dur="w" data-beats="4" aria-pressed="true" aria-label="semibreve" title="Semibreve">
+          <span class="sym">𝅝</span>1
+        </button>
+        <button type="button" class="dur-btn" data-dur="h" data-beats="2" aria-pressed="false" aria-label="mínima" title="Mínima">
+          <span class="sym">𝅗</span>½
+        </button>
+        <button type="button" class="dur-btn" data-dur="q" data-beats="1" aria-pressed="false" aria-label="semínima" title="Semínima">
+          <span class="sym">♩</span>¼
+        </button>
+        <button type="button" class="dur-btn" data-dur="8" data-beats="0.5" aria-pressed="false" aria-label="colcheia" title="Colcheia">
+          <span class="sym">♪</span>⅛
+        </button>
+      </div>
+      <button class="btn btn-primary" onclick="adicionarNota()">＋ Adicionar Nota</button>
+      <button class="btn btn-secondary" onclick="adicionarPausa()">𝄽 Adicionar Pausa</button>
+    </div>
+
+    <!-- SEQUÊNCIA -->
+    <div class="panel-section">
+      <h2>Sequência</h2>
+      <div class="note-tags" id="note-tags">
+        <span class="hint">nenhuma nota ainda…</span>
+      </div>
+    </div>
+
+    <!-- ANÁLISE -->
+    <div class="panel-section">
+      <h2>Análise (music21)</h2>
+      <button class="btn btn-green" onclick="analisarNotas()">🔍 Analisar Sequência</button>
+      <div id="analysis-box" aria-live="polite"></div>
+    </div>
+
+    <!-- EXPORTAR -->
+    <div class="panel-section">
+      <h2>Exportar</h2>
+      <button class="btn btn-secondary" onclick="exportarPNG()">🖼 Salvar como Imagem</button>
+      <button class="btn btn-secondary" onclick="exportarPDF()">📄 Exportar PDF</button>
+      <button class="btn btn-secondary btn-danger" onclick="limparNotas()">✕ Limpar Partitura</button>
+    </div>
+
+    <!-- GUIA -->
+    <div class="panel-section">
+      <div class="guide">
+        <strong>Formato aceito:</strong><br>
+        Nota + oitava → <strong>C4</strong>, <strong>D5</strong><br>
+        Sustenido → <strong>C#4</strong>, <strong>F#3</strong><br>
+        Bemol → <strong>Bb4</strong>, <strong>Eb5</strong><br>
+        Oitavas: 3 · 4 · 5
+      </div>
+    </div>
+
+    <div id="status" role="status" aria-live="polite"></div>
+  </aside>
+
+  <main class="staff-wrapper" id="area-compor">
+    <div class="staff-header">
+      <h2>Partitura</h2>
+      <span id="counter" style="font-size:0.8rem;color:var(--ink-light);">0 nota(s)</span>
+    </div>
+    <div id="sheet-music" role="img" aria-label="Partitura vazia">
+      <div class="empty-state">
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none" opacity="0.4">
+          <line x1="6" y1="16" x2="42" y2="16" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="22" x2="42" y2="22" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="28" x2="42" y2="28" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="34" x2="42" y2="34" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="40" x2="42" y2="40" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <p>Adicione notas para preencher a partitura</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ══ MODO APRENDIZADO ══ -->
+  <aside class="panel" id="painel-aprender" hidden>
+    <div class="panel-section">
+      <h2>1. Escolha a nota</h2>
+      <div class="note-blocks" id="blocos-notas" role="group" aria-label="Notas musicais"></div>
+    </div>
+    <div class="panel-section">
+      <h2>2. Alteração (opcional)</h2>
+      <div class="acc-blocks" id="blocos-acc" role="group" aria-label="Alteração da nota">
+        <button type="button" class="bloco" data-acc="" aria-pressed="true" aria-label="natural"><span class="n">♮</span>natural</button>
+        <button type="button" class="bloco" data-acc="#" aria-pressed="false" aria-label="sustenido"><span class="n">♯</span>sustenido</button>
+        <button type="button" class="bloco" data-acc="b" aria-pressed="false" aria-label="bemol"><span class="n">♭</span>bemol</button>
+      </div>
+    </div>
+    <div class="panel-section">
+      <div class="guide">
+        <strong>Como ler a pauta:</strong><br>
+        Linhas e espaços são contados de baixo para cima. Fora das 5 linhas, usamos <strong>linhas suplementares</strong>.<br><br>
+        <strong>Repare:</strong> de uma oitava para a seguinte, a mesma nota troca de <em>linha</em> para <em>espaço</em> (e vice-versa).<br><br>
+        Dica: aperte as teclas <strong>A–G</strong> para trocar de nota.
+      </div>
+    </div>
+    <div class="panel-section">
+      <button class="btn btn-primary" onclick="irParaCompor()">✏️ Praticar no modo Compor</button>
+    </div>
+    <div id="status-aprender" role="status" aria-live="polite"></div>
+  </aside>
+
+  <main class="staff-wrapper" id="area-aprender" hidden>
+    <div class="staff-header">
+      <h2 id="learn-titulo" aria-live="polite">Onde fica a nota?</h2>
+      <span class="hint">clave de sol · 3 oitavas</span>
+    </div>
+    <div id="learn-cards" class="learn-cards"></div>
+  </main>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  ESTADO
+// ══════════════════════════════════════════
+const notasAdicionadas = [];
+let duracaoAtiva = 'w';
+let beatsAtivos  = 4;
+
+const DUR_LABEL = { w:'semibreve', h:'mínima', q:'semínima', '8':'colcheia' };
+
+// ══════════════════════════════════════════
+//  SELEÇÃO DE DURAÇÃO
+// ══════════════════════════════════════════
+document.querySelectorAll('.dur-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.dur-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    duracaoAtiva = btn.dataset.dur;
+    beatsAtivos  = parseFloat(btn.dataset.beats);
+  });
+});
+
+// ══════════════════════════════════════════
+//  PARSE DE NOTA
+// ══════════════════════════════════════════
+function parseNota(input) {
+  input = input.trim().toUpperCase();
+  const match = input.match(/^([A-G])(#{1,2}|BB|B)?(\d)$/);
+  if (!match) return null;
+
+  let [, letra, acidental, oitava] = match;
+  acidental = acidental || '';
+
+  const acc = acidental === '#'  ? '#'  :
+              acidental === '##' ? '##' :
+              acidental === 'B'  ? 'b'  :
+              acidental === 'BB' ? 'bb' : '';
+
+  const vexKey = `${letra.toLowerCase()}${acc}/${oitava}`;
+  const display = `${letra}${acc}${oitava}`;
+
+  return { original: input, vexKey, acc, display };
+}
+
+// ══════════════════════════════════════════
+//  ADICIONAR NOTA / PAUSA
+// ══════════════════════════════════════════
+function adicionarNota() {
+  const input = document.getElementById('nota-input');
+  const val   = input.value.trim();
+  if (!val) { setStatus('⚠ Digite uma nota.', 'warn'); return; }
+
+  const nota = parseNota(val);
+  if (!nota) { setStatus('⚠ Formato inválido. Ex: C4, D#5, Bb3', 'warn'); input.focus(); return; }
+
+  notasAdicionadas.push({ ...nota, dur: duracaoAtiva, beats: beatsAtivos, isRest: false });
+  input.value = '';
+  input.focus();
+  atualizarUI();
+  setStatus(`✓ ${nota.display} (${DUR_LABEL[duracaoAtiva]}) adicionada.`, 'ok');
+}
+
+function adicionarPausa() {
+  notasAdicionadas.push({
+    original: 'REST', vexKey: 'b/4', acc: '', display: 'Pausa',
+    dur: duracaoAtiva, beats: beatsAtivos, isRest: true
+  });
+  atualizarUI();
+  setStatus(`✓ Pausa (${DUR_LABEL[duracaoAtiva]}) adicionada.`, 'ok');
+}
+
+function removerNota(idx) {
+  notasAdicionadas.splice(idx, 1);
+  atualizarUI();
+}
+
+function limparNotas() {
+  notasAdicionadas.length = 0;
+  document.getElementById('analysis-box').style.display = 'none';
+  atualizarUI();
+  setStatus('Partitura limpa.', 'ok');
+}
+
+// ══════════════════════════════════════════
+//  UI
+// ══════════════════════════════════════════
+function atualizarDescricao() {
+  const el = document.getElementById('sheet-music');
+  if (!notasAdicionadas.length) { el.setAttribute('aria-label', 'Partitura vazia'); return; }
+  const txt = notasAdicionadas
+    .map(n => n.isRest ? `pausa de ${DUR_LABEL[n.dur]}` : `${n.display}, ${DUR_LABEL[n.dur]}`)
+    .join('; ');
+  el.setAttribute('aria-label', 'Partitura em clave de sol, compasso 4/4: ' + txt);
+}
+
+function atualizarUI() {
+  atualizarDescricao();
+  // Tags
+  const container = document.getElementById('note-tags');
+  document.getElementById('counter').textContent = `${notasAdicionadas.length} nota(s)`;
+  if (!notasAdicionadas.length) {
+    container.innerHTML = '<span class="hint">nenhuma nota ainda…</span>';
+  } else {
+    container.innerHTML = notasAdicionadas.map((n, i) => `
+      <span class="note-tag">
+        ${n.display}
+        <span class="dur-label">${DUR_LABEL[n.dur]}</span>
+        <span class="remove" onclick="removerNota(${i})">×</span>
+      </span>`).join('');
+  }
+  renderizarPartitura();
+}
+
+// ══════════════════════════════════════════
+//  RENDER VEXFLOW 3
+// ══════════════════════════════════════════
+function renderizarPartitura() {
+  const container = document.getElementById('sheet-music');
+  container.innerHTML = '';
+
+  if (!notasAdicionadas.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none" opacity="0.4">
+          <line x1="6" y1="16" x2="42" y2="16" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="22" x2="42" y2="22" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="28" x2="42" y2="28" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="34" x2="42" y2="34" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="40" x2="42" y2="40" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <p>Adicione notas para preencher a partitura</p>
+      </div>`;
+    return;
+  }
+
+  try {
+    const VF = Vex.Flow;
+
+    // ── Agrupa em compassos de 4 beats ──
+    const compassos = [];
+    let compasso  = [];
+    let beatCount = 0;
+
+    for (const n of notasAdicionadas) {
+      if (beatCount + n.beats > 4 && compasso.length > 0) {
+        compassos.push(compasso);
+        compasso  = [];
+        beatCount = 0;
+      }
+      compasso.push(n);
+      beatCount += n.beats;
+      if (beatCount >= 4) {
+        compassos.push(compasso);
+        compasso  = [];
+        beatCount = 0;
+      }
+    }
+    if (compasso.length) compassos.push(compasso);
+
+    // ── Divide em linhas de 3 compassos ──
+    const POR_LINHA = 3;
+    const linhas = [];
+    for (let i = 0; i < compassos.length; i += POR_LINHA)
+      linhas.push(compassos.slice(i, i + POR_LINHA));
+
+    const LARGURA      = Math.max(container.clientWidth || 650, 400);
+    const ALTURA_LIN   = 130;
+    const TOTAL_ALTURA = linhas.length * ALTURA_LIN + 40;
+
+    const renderer = new VF.Renderer(container, VF.Renderer.Backends.SVG);
+    renderer.resize(LARGURA, TOTAL_ALTURA);
+    const ctx = renderer.getContext();
+
+    linhas.forEach((grupoCompassos, li) => {
+      const y            = li * ALTURA_LIN + 30;
+      const isPrimeiraLinha = li === 0;
+      const extraPrimeiro   = isPrimeiraLinha ? 80 : 0;
+      const numCompassos    = grupoCompassos.length;
+      const largComp        = (LARGURA - 40 - extraPrimeiro) / numCompassos;
+
+      let xOffset = 20;
+
+      grupoCompassos.forEach((compassoNotas, ci) => {
+        const isPrimeiro = isPrimeiraLinha && ci === 0;
+        const staveW     = isPrimeiro ? largComp + extraPrimeiro : largComp;
+
+        const stave = new VF.Stave(xOffset, y, staveW);
+        if (isPrimeiro) stave.addClef('treble').addTimeSignature('4/4');
+        stave.setContext(ctx).draw();
+
+        // Cria notas VexFlow
+        let beats = 0;
+        const notasVex = compassoNotas.map(n => {
+          beats += n.beats;
+          const durVex = n.isRest ? `${n.dur}r` : n.dur;
+          const sn = new VF.StaveNote({ keys: [n.vexKey], duration: durVex });
+          if (!n.isRest && n.acc) sn.addAccidental(0, new VF.Accidental(n.acc));
+          return sn;
+        });
+
+        // Completa compasso com pausas de semínima
+        while (beats < 4) {
+          notasVex.push(new VF.StaveNote({ keys: ['b/4'], duration: 'qr' }));
+          beats += 1;
+        }
+
+        VF.Formatter.FormatAndDraw(ctx, stave, notasVex);
+        xOffset += staveW;
+      });
+    });
+
+  } catch (e) {
+    container.innerHTML = `<p style="color:var(--danger);padding:1rem;font-size:0.85rem;">
+      Erro ao renderizar: ${e.message}</p>`;
+    console.error(e);
+  }
+}
+
+// ══════════════════════════════════════════
+//  ANÁLISE — backend Flask + music21
+// ══════════════════════════════════════════
+async function analisarNotas() {
+  if (!notasAdicionadas.length) { setStatus('⚠ Adicione notas antes de analisar.', 'warn'); return; }
+
+  const box = document.getElementById('analysis-box');
+  box.style.display = 'block';
+  box.innerHTML = '<span class="spinner"></span> Analisando com music21…';
+
+  const notas = notasAdicionadas
+    .filter(n => !n.isRest)
+    .map(n => ({ nota: n.original, duracao: n.dur }));
+
+  try {
+    const res  = await fetch('/analisar_notas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notas })
+    });
+    const data = await res.json();
+
+    if (data.erro) {
+      box.innerHTML = `<strong style="color:var(--danger)">Erro:</strong> ${data.erro}`;
+    } else {
+      box.innerHTML = `
+        <strong>🎵 Tonalidade provável:</strong> ${data.tonalidade || '—'}<br>
+        <strong>🔢 Total de notas:</strong> ${data.total_notas}<br>
+        <strong>📊 Intervalo mais comum:</strong> ${data.intervalo_comum || '—'}<br>
+        <strong>🎶 Classes de notas:</strong> ${data.notas_unicas?.join(', ') || '—'}
+      `;
+    }
+  } catch (err) {
+    box.innerHTML = `<em style="color:var(--muted)">
+      Backend não disponível — rode o Flask para usar esta função.
+    </em>`;
+  }
+}
+
+// ══════════════════════════════════════════
+//  EXPORTAR PNG
+// ══════════════════════════════════════════
+function exportarPNG() {
+  const svg = document.querySelector('#sheet-music svg');
+  if (!svg) { setStatus('⚠ Nada para exportar.', 'warn'); return; }
+
+  const data = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob([data], { type: 'image/svg+xml' });
+  const url  = URL.createObjectURL(blob);
+  const canvas = document.createElement('canvas');
+  const img    = new Image();
+
+  img.onload = () => {
+    canvas.width  = svg.clientWidth  || 800;
+    canvas.height = svg.clientHeight || 300;
+    const c = canvas.getContext('2d');
+    c.fillStyle = 'white';
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    const a = document.createElement('a');
+    a.download = 'partitura.png';
+    a.href     = canvas.toDataURL('image/png');
+    a.click();
+    setStatus('✓ Imagem salva!', 'ok');
+  };
+  img.src = url;
+}
+
+// ══════════════════════════════════════════
+//  EXPORTAR PDF
+// ══════════════════════════════════════════
+function exportarPDF() {
+  const svg = document.querySelector('#sheet-music svg');
+  if (!svg) { setStatus('⚠ Nada para exportar.', 'warn'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  doc.setFontSize(16);
+  doc.setFont('times', 'bold');
+  doc.text('Notação Musical', 148, 14, { align: 'center' });
+
+  const data = new XMLSerializer().serializeToString(svg);
+  const blob = new Blob([data], { type: 'image/svg+xml' });
+  const url  = URL.createObjectURL(blob);
+  const canvas = document.createElement('canvas');
+  const img    = new Image();
+
+  img.onload = () => {
+    canvas.width  = svg.clientWidth  || 800;
+    canvas.height = svg.clientHeight || 300;
+    const c = canvas.getContext('2d');
+    c.fillStyle = 'white';
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+
+    const imgData = canvas.toDataURL('image/png');
+    const pdfW    = 267;
+    const pdfH    = pdfW * (canvas.height / canvas.width);
+    doc.addImage(imgData, 'PNG', 15, 22, pdfW, pdfH);
+    doc.save('partitura.pdf');
+    setStatus('✓ PDF salvo!', 'ok');
+  };
+  img.src = url;
+}
+
+// ══════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════
+let _statusTimer;
+function setStatus(msg, tipo) {
+  ['status', 'status-aprender'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = tipo === 'warn' ? 'var(--danger)' : 'var(--green)';
+  });
+  clearTimeout(_statusTimer);
+  _statusTimer = setTimeout(() => {
+    ['status', 'status-aprender'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
+  }, 3200);
+}
+
+document.getElementById('nota-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') adicionarNota();
+});
+// ══════════════════════════════════════════
+//  APARÊNCIA: TEMA E CONTRASTE
+// ══════════════════════════════════════════
+function salvarPref(chave, valor) {
+  try { localStorage.setItem(chave, valor); } catch (e) {}
+}
+
+function aplicarAparencia() {
+  const root = document.documentElement;
+  document.getElementById('btn-tema').setAttribute('aria-pressed', root.dataset.theme === 'dark');
+  document.getElementById('btn-contraste').setAttribute('aria-pressed', root.dataset.contrast === 'high');
+}
+
+function alternarTema() {
+  const root = document.documentElement;
+  const novo = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = novo;
+  salvarPref('tema', novo);
+  aplicarAparencia();
+  setStatus(novo === 'dark' ? 'Modo escuro ativado.' : 'Modo claro ativado.', 'ok');
+}
+
+function alternarContraste() {
+  const root = document.documentElement;
+  const novo = root.dataset.contrast === 'high' ? 'normal' : 'high';
+  root.dataset.contrast = novo;
+  salvarPref('contraste', novo);
+  aplicarAparencia();
+  setStatus(novo === 'high' ? 'Alto contraste ativado.' : 'Alto contraste desativado.', 'ok');
+}
+
+// Acompanha o tema do sistema enquanto a pessoa não escolher manualmente
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+  let salvo = null;
+  try { salvo = localStorage.getItem('tema'); } catch (_) {}
+  if (!salvo) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; aplicarAparencia(); }
+});
+
+aplicarAparencia();
+
+// ══════════════════════════════════════════
+//  MODO APRENDIZADO
+// ══════════════════════════════════════════
+const NOTAS_APRENDER = [['C','Dó'],['D','Ré'],['E','Mi'],['F','Fá'],['G','Sol'],['A','Lá'],['B','Si']];
+const ACC_SIMB = { '': '', '#': '♯', 'b': '♭' };
+const ACC_NOME = { '': '', '#': ' sustenido', 'b': ' bemol' };
+const OITAVAS_APRENDER = [[3, 'grave'], [4, 'média'], [5, 'aguda']];
+let aprenderLetra = 'C', aprenderAcc = '', modoAtual = 'compor';
+
+// Posição na clave de sol: degrau 0 = 1ª linha (Mi4), +1 por linha/espaço
+function posicaoNaPauta(letra, oitava) {
+  const degrau = oitava * 7 + 'CDEFGAB'.indexOf(letra) - 30;
+  if (degrau >= 0 && degrau <= 8)
+    return degrau % 2 === 0 ? `Na ${degrau / 2 + 1}ª linha` : `No ${(degrau + 1) / 2}º espaço`;
+  if (degrau < 0) {
+    if (degrau % 2 === 0) return `Na ${-degrau / 2}ª linha suplementar abaixo da pauta`;
+    return degrau === -1 ? 'No espaço logo abaixo da 1ª linha'
+                         : `No espaço abaixo da ${(-degrau - 1) / 2}ª linha suplementar`;
+  }
+  if (degrau % 2 === 0) return `Na ${(degrau - 8) / 2}ª linha suplementar acima da pauta`;
+  return degrau === 9 ? 'No espaço logo acima da 5ª linha'
+                      : `No espaço acima da ${(degrau - 9) / 2}ª linha suplementar`;
+}
+
+function montarBlocosAprendizado() {
+  const cont = document.getElementById('blocos-notas');
+  cont.innerHTML = NOTAS_APRENDER.map(([l, nome]) =>
+    `<button type="button" class="bloco" data-letra="${l}" aria-pressed="${l === aprenderLetra}" aria-label="${nome}, ${l}"><span class="n">${l}</span>${nome}</button>`
+  ).join('');
+  cont.querySelectorAll('.bloco').forEach(b => b.addEventListener('click', () => escolherNota(b.dataset.letra)));
+  document.querySelectorAll('#blocos-acc .bloco').forEach(b => b.addEventListener('click', () => escolherAcc(b.dataset.acc)));
+}
+
+function atualizarBlocos() {
+  document.querySelectorAll('#blocos-notas .bloco').forEach(b => b.setAttribute('aria-pressed', b.dataset.letra === aprenderLetra));
+  document.querySelectorAll('#blocos-acc .bloco').forEach(b => b.setAttribute('aria-pressed', b.dataset.acc === aprenderAcc));
+}
+function escolherNota(l) { aprenderLetra = l; atualizarBlocos(); renderizarAprendizado(); }
+function escolherAcc(a)  { aprenderAcc = a;   atualizarBlocos(); renderizarAprendizado(); }
+
+function renderizarAprendizado() {
+  const cont = document.getElementById('learn-cards');
+  if (typeof Vex === 'undefined') { cont.textContent = 'Erro: VexFlow não carregou.'; return; }
+  const VF = Vex.Flow;
+  const nomeSol = NOTAS_APRENDER.find(n => n[0] === aprenderLetra)[1];
+  const simb = ACC_SIMB[aprenderAcc];
+  document.getElementById('learn-titulo').textContent =
+    `${nomeSol}${ACC_NOME[aprenderAcc]} (${aprenderLetra}${simb}): onde fica na pauta?`;
+  cont.innerHTML = '';
+
+  OITAVAS_APRENDER.forEach(([oit, registro]) => {
+    const central = aprenderLetra === 'C' && oit === 4 && !aprenderAcc;
+    const card = document.createElement('div');
+    card.className = 'learn-card';
+    card.innerHTML = `<div class="learn-svg" aria-hidden="true"></div>
+      <div class="learn-label">${aprenderLetra}${simb}${oit} <small>oitava ${oit} · ${registro}</small></div>
+      <div class="learn-pos">${posicaoNaPauta(aprenderLetra, oit)}</div>
+      ${central ? '<span class="badge">Dó central</span>' : ''}`;
+    cont.appendChild(card);
+    try {
+      const r = new VF.Renderer(card.querySelector('.learn-svg'), VF.Renderer.Backends.SVG);
+      r.resize(200, 150);
+      const ctx = r.getContext();
+      const stave = new VF.Stave(5, 0, 190);
+      stave.addClef('treble').setContext(ctx).draw();
+      const sn = new VF.StaveNote({ keys: [`${aprenderLetra.toLowerCase()}${aprenderAcc}/${oit}`], duration: 'w' });
+      if (aprenderAcc) sn.addAccidental(0, new VF.Accidental(aprenderAcc));
+      VF.Formatter.FormatAndDraw(ctx, stave, [sn]);
+    } catch (e) {
+      card.querySelector('.learn-svg').textContent = 'Erro: ' + e.message;
+    }
+  });
+}
+
+function definirModo(modo, salvar = true) {
+  modoAtual = modo;
+  const aprender = modo === 'aprender';
+  document.getElementById('painel-compor').hidden   = aprender;
+  document.getElementById('area-compor').hidden     = aprender;
+  document.getElementById('painel-aprender').hidden = !aprender;
+  document.getElementById('area-aprender').hidden   = !aprender;
+  document.getElementById('modo-compor').setAttribute('aria-pressed', !aprender);
+  document.getElementById('modo-aprender').setAttribute('aria-pressed', aprender);
+  document.getElementById('subtitulo').textContent = aprender
+    ? 'Escolha uma nota e veja onde ela fica na partitura'
+    : 'Digite notas, escolha a duração e veja a partitura em tempo real';
+  if (salvar) salvarPref('modo', modo);
+  if (aprender) renderizarAprendizado(); else renderizarPartitura();
+}
+
+function irParaCompor() {
+  definirModo('compor');
+  const input = document.getElementById('nota-input');
+  input.value = `${aprenderLetra}${aprenderAcc}4`;
+  input.focus();
+  setStatus(`Nota ${input.value} pronta: escolha a duração e clique em Adicionar.`, 'ok');
+}
+
+// Atalho: teclas A–G trocam de nota no modo aprendizado
+document.addEventListener('keydown', e => {
+  if (modoAtual !== 'aprender' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const l = e.key.toUpperCase();
+  if (/^[A-G]$/.test(l)) escolherNota(l);
+});
+
+montarBlocosAprendizado();
+// Primeira visita: começa no modo Aprender (depois lembra a última escolha)
+let modoSalvo = null;
+try { modoSalvo = localStorage.getItem('modo'); } catch (_) {}
+definirModo(modoSalvo === 'compor' ? 'compor' : 'aprender', false);
+</script>
+
+</body>
+</html>
